@@ -24,6 +24,7 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 ## Layout
 
 - `modules/` — .sgmodule files, script paths point at this repo
+- `rules/custom-reject.list` — personal ad-blocking supplements
 - `scripts/` — pinned script copies (paths are stable; do not rename,
   installed modules reference them)
 - `template/MCP-template.conf` — sanitized profile template (no subscription, CA, or keys); see [template/README.md](template/README.md) for import steps
