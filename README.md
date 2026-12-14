@@ -26,6 +26,7 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 - `modules/` — .sgmodule files, script paths point at this repo
 - `scripts/` — pinned script copies (paths are stable; do not rename,
   installed modules reference them)
+- `template/MCP-template.conf` — sanitized profile template (no subscription, CA, or keys)
 - `manifest.json` — source URL + sha256 for every pinned file
 
 ## Sources
