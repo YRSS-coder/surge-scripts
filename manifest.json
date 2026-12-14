@@ -1,0 +1,59 @@
+{
+ "pinned_at": "2026-12-14",
+ "files": [
+  {
+   "path": "scripts/spotify-home.js",
+   "source": "https://raw.githubusercontent.com/mickeu/surge/main/Scripts/Spotify/Spotify-home.js",
+   "sha256": "0e4692c6dc4730c3fd0b99cfd88e418abc75b835b6393b10e30f30d9002da867",
+   "bytes": 4586
+  },
+  {
+   "path": "scripts/spotify-search.js",
+   "source": "https://raw.githubusercontent.com/mickeu/surge/main/Scripts/Spotify/Spotify-search.js",
+   "sha256": "511d67b05081b1ada10c904f11a5a7aa896807b705d18dca7f966f9f6b6df424",
+   "bytes": 1197
+  },
+  {
+   "path": "scripts/spotify-lyrics.js",
+   "source": "https://raw.githubusercontent.com/mickeu/surge/main/Scripts/Spotify/Spotify-lyrics.js",
+   "sha256": "caf13ded9c7bf0c9adfc5cdb8c76ece0514ec2d7a3bc79b06b3d4d8d8f56abcd",
+   "bytes": 25394
+  },
+  {
+   "path": "scripts/spotify-proto.js",
+   "source": "https://raw.githubusercontent.com/mickeu/surge/main/Scripts/Spotify/Spotify-proto.js",
+   "sha256": "0321ac8dbef4680e0ffcaefbe6750d92a414e994aa2efc633447faba439be3c0",
+   "bytes": 406605
+  },
+  {
+   "path": "scripts/net-info-panel.js",
+   "source": "https://raw.githubusercontent.com/getsomecat/GetSomeCats/Surge/modules/Panel/Network-Info/Moore/net-info-panel_CN.js",
+   "sha256": "a683c92c0d212521c2c9f174681a8fb1d1c691a5f66a8a7bd14f2b104b2d33de",
+   "bytes": 13959
+  },
+  {
+   "path": "scripts/media-ai-unlock.js",
+   "source": "https://raw.githubusercontent.com/vfelix7/rule_module_script/refs/heads/master/surge/scripts/Media_AI_Unlock_Surge_Panel.js",
+   "sha256": "e2670475849e4bdcef1aeccd869f0b849b37bd2c9f736c4a95d89f00948523f8",
+   "bytes": 29757
+  },
+  {
+   "path": "scripts/ipcheck.js",
+   "source": "https://raw.githubusercontent.com/Likhixang/Egerny/main/js/IPCheck.js",
+   "sha256": "706356b3238a1f41d71c78460344f8e1e8c04487cca0e409cef14b86a1a68dbe",
+   "bytes": 10231
+  },
+  {
+   "path": "scripts/nicegram-unlock.js",
+   "source": "self-written by IKUN",
+   "sha256": "9a247a3a0786a1057c3f5c5a5da788acb4af4fc8ca694660905e2ae4839c2d9a",
+   "bytes": 423
+  },
+  {
+   "path": "scripts/IPCheck.list",
+   "source": "https://raw.githubusercontent.com/Likhixang/Egerny/main/rules/IPCheck.list",
+   "sha256": "011ddb84e7b50d83bd20e54371cf0f39bfba06f51ad1f8eb1e539375d46f6a3a",
+   "bytes": 3703
+  }
+ ]
+}
