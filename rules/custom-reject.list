@@ -1,0 +1,11 @@
+# Custom ad-blocking supplements (personal)
+# app-ads-services + Hongguo/Pangle ad domains
+DOMAIN-SUFFIX,app-ads-services.com
+DOMAIN-KEYWORD,pangolin
+DOMAIN-SUFFIX,pglstatp-toutiao.com
+DOMAIN-SUFFIX,pglstatp-toutiao-b.com
+DOMAIN-KEYWORD,-ad.qznovelvod.com
+DOMAIN-KEYWORD,-ad-sign.byteimg.com
+DOMAIN-KEYWORD,ads3-normal
+DOMAIN-KEYWORD,ads5-normal
+DOMAIN,zlink.ugsdk.cn
