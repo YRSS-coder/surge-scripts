@@ -1,0 +1,8 @@
+#!name=Tailscale 重连
+#!desc=点按面板通过切换 [Tailscale ...] 段的 listen-port 重建 Tailscale 会话并重新探测直连/DERP，仅影响 Tailscale 节点，不影响其他代理与连接。
+
+[Panel]
+TailscaleRetry = script-name=TailscaleRetry, title=Tailscale 重连, content=点击面板重建 Tailscale 会话, style=info
+
+[Script]
+TailscaleRetry = type=generic, timeout=10, script-path=https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/scripts/tailscale-retry.js

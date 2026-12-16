@@ -1,0 +1,266 @@
+/**
+ * Surge iOS Panel Script: Tailscale 重连
+ * 通过读取并切换 [Tailscale <name>] 段的 listen-port (41641 <-> 41642) 触发会话重建。
+ * 安全约束：仅修改 listen-port 行，其余行原样回写；绝不打印或外发任何段内容（如 auth-key）。
+ */
+
+const PANEL_TITLE = "Tailscale 重连";
+const DEBOUNCE_KEY = "tailscale_retry_last_ts";
+const DEBOUNCE_MS = 5000;
+const TAILSCALE_PREFIX = "Tailscale ";
+const PORT_PRIMARY = "41641";
+const PORT_SECONDARY = "41642";
+
+function pad2(n) {
+  return n < 10 ? "0" + n : String(n);
+}
+
+function formatTime(date) {
+  const d = date instanceof Date ? date : new Date();
+  return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+}
+
+function finish(content, style) {
+  if (typeof $done === "function") {
+    $done({
+      title: PANEL_TITLE,
+      content: content,
+      style: style || "info",
+    });
+  }
+}
+
+function extractApiError(res) {
+  if (!res || typeof res !== "object") {
+    return "HTTP API 返回为空";
+  }
+  if (typeof res.error === "string" && res.error) {
+    return res.error;
+  }
+  if (res.error && typeof res.error === "object" && res.error.message) {
+    return String(res.error.message);
+  }
+  if (typeof res.err === "string" && res.err) {
+    return res.err;
+  }
+  if (typeof res.message === "string" && res.message && res.code && Number(res.code) >= 400) {
+    return res.message;
+  }
+  if (typeof res.code === "number" && res.code >= 400) {
+    return "HTTP " + res.code;
+  }
+  return null;
+}
+
+function isRevisionConflict(errMsg) {
+  if (!errMsg) return false;
+  const lower = String(errMsg).toLowerCase();
+  return lower.indexOf("revision") !== -1 || lower.indexOf("conflict") !== -1;
+}
+
+function getSectionName(s) {
+  if (!s || typeof s !== "object") return null;
+  if (typeof s.section === "string") return s.section;
+  if (typeof s.name === "string") return s.name;
+  return null;
+}
+
+function findTailscaleSection(sectionsPayload) {
+  const list = Array.isArray(sectionsPayload)
+    ? sectionsPayload
+    : sectionsPayload && Array.isArray(sectionsPayload.sections)
+      ? sectionsPayload.sections
+      : null;
+
+  if (!list) {
+    return { error: "❌ 无法解析配置段列表" };
+  }
+
+  const matches = list.filter((s) => {
+    const secName = getSectionName(s);
+    return secName !== null && secName.indexOf(TAILSCALE_PREFIX) === 0;
+  });
+
+  if (matches.length === 0) {
+    return { error: "❌ 未找到 [Tailscale ...] 配置段" };
+  }
+
+  const editable = matches.find((s) => s.editable !== false);
+  if (!editable) {
+    return {
+      error: "❌ 配置段「" + getSectionName(matches[0]) + "」不可编辑（可能来自只读模块）",
+    };
+  }
+
+  return { section: editable, name: getSectionName(editable) };
+}
+
+function toggleListenPort(rawContent) {
+  const content = typeof rawContent === "string" ? rawContent : "";
+  const eol = content.indexOf("\r\n") !== -1 ? "\r\n" : "\n";
+  const lines = content.length === 0 ? [] : content.split(/\r?\n/);
+  const portLineRe = /^(\s*listen-port\s*=\s*)(\d+)(\s*(?:#.*)?)$/i;
+
+  let foundIndex = -1;
+  let nextPort = PORT_PRIMARY;
+
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(portLineRe);
+    if (m) {
+      foundIndex = i;
+      nextPort = m[2] === PORT_PRIMARY ? PORT_SECONDARY : PORT_PRIMARY;
+      lines[i] = m[1] + nextPort + m[3];
+      break;
+    }
+  }
+
+  if (foundIndex === -1) {
+    nextPort = PORT_PRIMARY;
+    const newLine = "listen-port=" + nextPort;
+    if (lines.length === 0) {
+      lines.push(newLine);
+    } else if (lines[lines.length - 1] === "") {
+      lines.splice(lines.length - 1, 0, newLine);
+    } else {
+      lines.push(newLine);
+    }
+  }
+
+  return {
+    content: lines.join(eol),
+    nextPort: nextPort,
+  };
+}
+
+function callHttpApi(method, path, body, onSuccess, onError) {
+  try {
+    $httpAPI(method, path, body, function (res) {
+      try {
+        const errMsg = extractApiError(res);
+        if (errMsg) {
+          onError(errMsg);
+          return;
+        }
+        onSuccess(res);
+      } catch (e) {
+        onError(e && e.message ? e.message : String(e));
+      }
+    });
+  } catch (e) {
+    onError(e && e.message ? e.message : String(e));
+  }
+}
+
+function run() {
+  try {
+    if (typeof $trigger !== "undefined" && $trigger !== "button") {
+      finish("点击面板手动触发 Tailscale 重连", "info");
+      return;
+    }
+
+    if (typeof $httpAPI !== "function") {
+      finish("❌ 当前 Surge 版本不支持 $httpAPI", "error");
+      return;
+    }
+
+    const now = Date.now();
+    if (typeof $persistentStore !== "undefined" && $persistentStore && typeof $persistentStore.read === "function") {
+      const rawLast = $persistentStore.read(DEBOUNCE_KEY);
+      const lastTs = rawLast ? Number(rawLast) : 0;
+      if (Number.isFinite(lastTs) && lastTs > 0 && now - lastTs < DEBOUNCE_MS) {
+        finish("⏳ 操作过于频繁，请 5 秒后再试", "info");
+        return;
+      }
+      if (typeof $persistentStore.write === "function") {
+        $persistentStore.write(String(now), DEBOUNCE_KEY);
+      }
+    }
+
+    callHttpApi(
+      "GET",
+      "/v1/profiles/sections",
+      null,
+      function (sectionsRes) {
+        const found = findTailscaleSection(sectionsRes);
+        if (found.error) {
+          finish(found.error, "error");
+          return;
+        }
+
+        const targetName = found.name;
+        const sectionPath = "/v1/profiles/section?name=" + encodeURIComponent(targetName);
+
+        callHttpApi(
+          "GET",
+          sectionPath,
+          null,
+          function (sectionRes) {
+            if (
+              typeof sectionRes.content !== "string" ||
+              sectionRes.revision === undefined ||
+              sectionRes.revision === null
+            ) {
+              finish("❌ 读取配置段内容或 revision 失败", "error");
+              return;
+            }
+
+            const toggled = toggleListenPort(sectionRes.content);
+            const payload = {
+              name: targetName,
+              content: toggled.content,
+              revision: sectionRes.revision,
+            };
+
+            callHttpApi(
+              "POST",
+              "/v1/profiles/section",
+              payload,
+              function () {
+                const timeStr = formatTime(new Date());
+                finish(
+                  "✅ 已重连 (" +
+                    targetName +
+                    ")\n新端口: " +
+                    toggled.nextPort +
+                    "\n时间: " +
+                    timeStr,
+                  "good"
+                );
+              },
+              function (postErr) {
+                if (isRevisionConflict(postErr)) {
+                  finish("❌ 配置版本冲突（revision 不匹配），请重试", "error");
+                  return;
+                }
+                finish("❌ 写回配置失败：" + postErr, "error");
+              }
+            );
+          },
+          function (getErr) {
+            finish("❌ 读取配置段失败：" + getErr, "error");
+          }
+        );
+      },
+      function (listErr) {
+        finish("❌ 获取配置段列表失败：" + listErr, "error");
+      }
+    );
+  } catch (e) {
+    finish("❌ 脚本异常：" + (e && e.message ? e.message : String(e)), "error");
+  }
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    run: run,
+    toggleListenPort: toggleListenPort,
+    findTailscaleSection: findTailscaleSection,
+    getSectionName: getSectionName,
+    isRevisionConflict: isRevisionConflict,
+    formatTime: formatTime,
+  };
+}
+
+if (typeof $httpAPI !== "undefined" && typeof $done === "function" && typeof module === "undefined") {
+  run();
+}

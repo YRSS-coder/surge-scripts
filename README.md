@@ -17,6 +17,7 @@ Delete any existing module with the same name first.
 | IP 质检 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/ipcheck.sgmodule` |
 | Google全服务重定向 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/google-redirect.sgmodule` |
 | Nicegram Premium | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/nicegram-premium.sgmodule` |
+| Tailscale 重连 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/tailscale-retry.sgmodule` |
 
 Note: IP 质检 parameter `Proxy` defaults to `DIRECT`; set it to your
 proxy group (e.g. `Proxy`) if you want checks routed through it.
@@ -39,6 +40,7 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 | scripts/media-ai-unlock.js | [vfelix7/rule_module_script](https://github.com/vfelix7/rule_module_script) |
 | scripts/ipcheck.js, scripts/IPCheck.list | [Likhixang/Egerny](https://github.com/Likhixang/Egerny) |
 | scripts/nicegram-unlock.js | self-written |
+| scripts/tailscale-retry.js | self-written |
 
 All third-party scripts belong to their original authors; this repo
 only mirrors audited snapshots.
