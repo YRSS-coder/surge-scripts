@@ -1,12 +1,15 @@
 /**
- * Surge iOS Panel Script: Tailscale 重连
- * 通过读取并切换 [Tailscale <name>] 段的 listen-port (41641 <-> 41642) 触发会话重建。
+ * Surge iOS Panel Script: Tailscale 重连与延迟/路径探测
+ * - $trigger === "button": 切换 [Tailscale <name>] 段的 listen-port (41641 <-> 41642) 重建会话，
+ *   等待 3 秒后通过 /v1/policies/test 探测路径 (direct / derp) 与延迟。
+ * - 非 button 触发 (auto-interval / editor / intent / 未设置): 不改配置，仅测当前路径与延迟。
  * 安全约束：仅修改 listen-port 行，其余行原样回写；绝不打印或外发任何段内容（如 auth-key）。
  */
 
 const PANEL_TITLE = "Tailscale 重连";
 const DEBOUNCE_KEY = "tailscale_retry_last_ts";
 const DEBOUNCE_MS = 5000;
+const REBUILD_WAIT_MS = 3000;
 const TAILSCALE_PREFIX = "Tailscale ";
 const PORT_PRIMARY = "41641";
 const PORT_SECONDARY = "41642";
@@ -132,6 +135,70 @@ function toggleListenPort(rawContent) {
   };
 }
 
+function findTailscalePolicyName(policiesPayload) {
+  if (!policiesPayload || typeof policiesPayload !== "object") {
+    return null;
+  }
+  const proxies = policiesPayload.proxies;
+  if (!proxies) {
+    return null;
+  }
+
+  let names = [];
+  if (Array.isArray(proxies)) {
+    names = proxies
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item.name === "string") return item.name;
+        return null;
+      })
+      .filter(Boolean);
+  } else if (typeof proxies === "object") {
+    names = Object.keys(proxies);
+  }
+
+  const exactMatch = names.find((n) => n.toLowerCase() === "tailscale");
+  return exactMatch || null;
+}
+
+function extractPeerShortName(peer) {
+  if (typeof peer !== "string" || !peer) return null;
+  const dotIdx = peer.indexOf(".");
+  return dotIdx > 0 ? peer.slice(0, dotIdx) : peer;
+}
+
+function formatProbeLines(probe) {
+  if (!probe || typeof probe !== "object") {
+    return [];
+  }
+
+  const lines = [];
+  const pathVal = typeof probe.path === "string" ? probe.path : "";
+  const pathLower = pathVal.toLowerCase();
+
+  let pathText = pathVal || "未知";
+  if (pathLower === "direct") {
+    pathText = "直连 ✅";
+  } else if (pathLower === "derp") {
+    const region = probe["derp-region-code"] ? String(probe["derp-region-code"]) : "";
+    pathText = region ? "中继 DERP (" + region + ")" : "中继 DERP";
+  }
+
+  const latencyText =
+    typeof probe.receive === "number" && Number.isFinite(probe.receive)
+      ? probe.receive + " ms"
+      : "未知";
+
+  lines.push("路径: " + pathText + " · " + latencyText);
+
+  const shortPeer = extractPeerShortName(probe.peer);
+  if (shortPeer) {
+    lines.push("节点: " + shortPeer);
+  }
+
+  return lines;
+}
+
 function callHttpApi(method, path, body, onSuccess, onError) {
   try {
     $httpAPI(method, path, body, function (res) {
@@ -151,100 +218,204 @@ function callHttpApi(method, path, body, onSuccess, onError) {
   }
 }
 
-function run() {
-  try {
-    if (typeof $trigger !== "undefined" && $trigger !== "button") {
-      finish("点击面板手动触发 Tailscale 重连", "info");
+function measureTailscaleLatency(onDone) {
+  callHttpApi(
+    "GET",
+    "/v1/policies",
+    null,
+    function (policiesRes) {
+      const policyName = findTailscalePolicyName(policiesRes);
+      if (!policyName) {
+        onDone({ skipped: true, reason: "未找到 tailscale 策略" });
+        return;
+      }
+
+      callHttpApi(
+        "POST",
+        "/v1/policies/test",
+        { policy_names: [policyName] },
+        function (testRes) {
+          const probe = testRes && testRes[policyName];
+          if (!probe || typeof probe !== "object") {
+            onDone({ error: "测速返回格式异常" });
+            return;
+          }
+          onDone({ policyName: policyName, probe: probe });
+        },
+        function (testErr) {
+          onDone({ error: testErr });
+        }
+      );
+    },
+    function (policiesErr) {
+      onDone({ error: policiesErr });
+    }
+  );
+}
+
+function handleProbeOnly() {
+  measureTailscaleLatency(function (result) {
+    const timeStr = formatTime(new Date());
+    if (result.skipped) {
+      finish("⚠️ 未找到 tailscale 策略，跳过延迟测量\n时间: " + timeStr, "info");
+      return;
+    }
+    if (result.error) {
+      finish("❌ 延迟测量失败：" + result.error + "\n时间: " + timeStr, "error");
       return;
     }
 
+    const lines = formatProbeLines(result.probe);
+    lines.push("时间: " + timeStr);
+    const isDirect =
+      result.probe &&
+      typeof result.probe.path === "string" &&
+      result.probe.path.toLowerCase() === "direct";
+    finish(lines.join("\n"), isDirect ? "good" : "info");
+  });
+}
+
+function handleButtonReconnect() {
+  const now = Date.now();
+  if (
+    typeof $persistentStore !== "undefined" &&
+    $persistentStore &&
+    typeof $persistentStore.read === "function"
+  ) {
+    const rawLast = $persistentStore.read(DEBOUNCE_KEY);
+    const lastTs = rawLast ? Number(rawLast) : 0;
+    if (Number.isFinite(lastTs) && lastTs > 0 && now - lastTs < DEBOUNCE_MS) {
+      finish("⏳ 操作过于频繁，请 5 秒后再试", "info");
+      return;
+    }
+    if (typeof $persistentStore.write === "function") {
+      $persistentStore.write(String(now), DEBOUNCE_KEY);
+    }
+  }
+
+  callHttpApi(
+    "GET",
+    "/v1/profiles/sections",
+    null,
+    function (sectionsRes) {
+      const found = findTailscaleSection(sectionsRes);
+      if (found.error) {
+        finish(found.error, "error");
+        return;
+      }
+
+      const targetName = found.name;
+      const sectionPath = "/v1/profiles/section?name=" + encodeURIComponent(targetName);
+
+      callHttpApi(
+        "GET",
+        sectionPath,
+        null,
+        function (sectionRes) {
+          if (
+            typeof sectionRes.content !== "string" ||
+            sectionRes.revision === undefined ||
+            sectionRes.revision === null
+          ) {
+            finish("❌ 读取配置段内容或 revision 失败", "error");
+            return;
+          }
+
+          const toggled = toggleListenPort(sectionRes.content);
+          const payload = {
+            name: targetName,
+            content: toggled.content,
+            revision: sectionRes.revision,
+          };
+
+          callHttpApi(
+            "POST",
+            "/v1/profiles/section",
+            payload,
+            function () {
+              setTimeout(function () {
+                try {
+                  measureTailscaleLatency(function (probeRes) {
+                    const timeStr = formatTime(new Date());
+                    if (probeRes.skipped) {
+                      finish(
+                        "✅ 已重连 (" +
+                          targetName +
+                          ")\n新端口: " +
+                          toggled.nextPort +
+                          "\n未找到 tailscale 策略，跳过延迟测量\n时间: " +
+                          timeStr,
+                        "good"
+                      );
+                      return;
+                    }
+                    if (probeRes.error) {
+                      finish(
+                        "✅ 已重连，延迟测量失败 (" +
+                          probeRes.error +
+                          ")\n新端口: " +
+                          toggled.nextPort +
+                          "\n时间: " +
+                          timeStr,
+                        "good"
+                      );
+                      return;
+                    }
+
+                    const lines = ["✅ 已重连 (" + targetName + ")"];
+                    const probeLines = formatProbeLines(probeRes.probe);
+                    for (let i = 0; i < probeLines.length; i++) {
+                      lines.push(probeLines[i]);
+                    }
+                    lines.push("新端口: " + toggled.nextPort);
+                    lines.push("时间: " + timeStr);
+                    finish(lines.join("\n"), "good");
+                  });
+                } catch (e) {
+                  const timeStr = formatTime(new Date());
+                  finish(
+                    "✅ 已重连，延迟测量失败\n新端口: " +
+                      toggled.nextPort +
+                      "\n时间: " +
+                      timeStr,
+                    "good"
+                  );
+                }
+              }, REBUILD_WAIT_MS);
+            },
+            function (postErr) {
+              if (isRevisionConflict(postErr)) {
+                finish("❌ 配置版本冲突（revision 不匹配），请重试", "error");
+                return;
+              }
+              finish("❌ 写回配置失败：" + postErr, "error");
+            }
+          );
+        },
+        function (getErr) {
+          finish("❌ 读取配置段失败：" + getErr, "error");
+        }
+      );
+    },
+    function (listErr) {
+      finish("❌ 获取配置段列表失败：" + listErr, "error");
+    }
+  );
+}
+
+function run() {
+  try {
     if (typeof $httpAPI !== "function") {
       finish("❌ 当前 Surge 版本不支持 $httpAPI", "error");
       return;
     }
 
-    const now = Date.now();
-    if (typeof $persistentStore !== "undefined" && $persistentStore && typeof $persistentStore.read === "function") {
-      const rawLast = $persistentStore.read(DEBOUNCE_KEY);
-      const lastTs = rawLast ? Number(rawLast) : 0;
-      if (Number.isFinite(lastTs) && lastTs > 0 && now - lastTs < DEBOUNCE_MS) {
-        finish("⏳ 操作过于频繁，请 5 秒后再试", "info");
-        return;
-      }
-      if (typeof $persistentStore.write === "function") {
-        $persistentStore.write(String(now), DEBOUNCE_KEY);
-      }
+    if (typeof $trigger !== "undefined" && $trigger === "button") {
+      handleButtonReconnect();
+      return;
     }
 
-    callHttpApi(
-      "GET",
-      "/v1/profiles/sections",
-      null,
-      function (sectionsRes) {
-        const found = findTailscaleSection(sectionsRes);
-        if (found.error) {
-          finish(found.error, "error");
-          return;
-        }
-
-        const targetName = found.name;
-        const sectionPath = "/v1/profiles/section?name=" + encodeURIComponent(targetName);
-
-        callHttpApi(
-          "GET",
-          sectionPath,
-          null,
-          function (sectionRes) {
-            if (
-              typeof sectionRes.content !== "string" ||
-              sectionRes.revision === undefined ||
-              sectionRes.revision === null
-            ) {
-              finish("❌ 读取配置段内容或 revision 失败", "error");
-              return;
-            }
-
-            const toggled = toggleListenPort(sectionRes.content);
-            const payload = {
-              name: targetName,
-              content: toggled.content,
-              revision: sectionRes.revision,
-            };
-
-            callHttpApi(
-              "POST",
-              "/v1/profiles/section",
-              payload,
-              function () {
-                const timeStr = formatTime(new Date());
-                finish(
-                  "✅ 已重连 (" +
-                    targetName +
-                    ")\n新端口: " +
-                    toggled.nextPort +
-                    "\n时间: " +
-                    timeStr,
-                  "good"
-                );
-              },
-              function (postErr) {
-                if (isRevisionConflict(postErr)) {
-                  finish("❌ 配置版本冲突（revision 不匹配），请重试", "error");
-                  return;
-                }
-                finish("❌ 写回配置失败：" + postErr, "error");
-              }
-            );
-          },
-          function (getErr) {
-            finish("❌ 读取配置段失败：" + getErr, "error");
-          }
-        );
-      },
-      function (listErr) {
-        finish("❌ 获取配置段列表失败：" + listErr, "error");
-      }
-    );
+    handleProbeOnly();
   } catch (e) {
     finish("❌ 脚本异常：" + (e && e.message ? e.message : String(e)), "error");
   }
@@ -255,6 +426,9 @@ if (typeof module !== "undefined" && module.exports) {
     run: run,
     toggleListenPort: toggleListenPort,
     findTailscaleSection: findTailscaleSection,
+    findTailscalePolicyName: findTailscalePolicyName,
+    extractPeerShortName: extractPeerShortName,
+    formatProbeLines: formatProbeLines,
     getSectionName: getSectionName,
     isRevisionConflict: isRevisionConflict,
     formatTime: formatTime,
