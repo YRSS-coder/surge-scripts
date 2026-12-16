@@ -1,6 +1,7 @@
 /**
  * Surge iOS Panel Script: Tailscale 重连与延迟/路径探测
- * - $trigger === "button": 切换 [Tailscale <name>] 段的 listen-port (41641 <-> 41642) 重建会话，
+ * - $trigger === "button": 先探测路径；已直连则只刷新显示、绝不重建（直连保护）；
+ *   探测失败/未知也不动配置；中继才切换 listen-port (41641 <-> 41642) 重建会话，
  *   等待 3 秒后通过 /v1/policies/test 探测路径 (direct / derp) 与延迟。
  * - 非 button 触发 (auto-interval / editor / intent / 未设置): 不改配置，仅测当前路径与延迟。
  * 安全约束：仅修改 listen-port 行，其余行原样回写；绝不打印或外发任何段内容（如 auth-key）。
@@ -275,7 +276,7 @@ function handleProbeOnly() {
   });
 }
 
-function handleButtonReconnect() {
+function doReconnect() {
   const now = Date.now();
   if (
     typeof $persistentStore !== "undefined" &&
@@ -401,6 +402,38 @@ function handleButtonReconnect() {
       finish("❌ 获取配置段列表失败：" + listErr, "error");
     }
   );
+}
+
+function handleButtonReconnect() {
+  measureTailscaleLatency(function (result) {
+    const timeStr = formatTime(new Date());
+    if (result.skipped || result.error) {
+      finish(
+        "⚠️ 路径探测失败，未重连（保护现有连接）\n" +
+          (result.skipped ? result.reason : result.error) +
+          "\n时间: " + timeStr,
+        "info"
+      );
+      return;
+    }
+    const path =
+      result.probe && typeof result.probe.path === "string"
+        ? result.probe.path.toLowerCase()
+        : "";
+    if (path === "direct") {
+      const lines = ["🛡️ 已直连，未重连"];
+      const probeLines = formatProbeLines(result.probe);
+      for (let i = 0; i < probeLines.length; i++) lines.push(probeLines[i]);
+      lines.push("时间: " + timeStr);
+      finish(lines.join("\n"), "good");
+      return;
+    }
+    if (path !== "derp") {
+      finish("⚠️ 路径未知（" + (path || "空") + "），未重连\n时间: " + timeStr, "info");
+      return;
+    }
+    doReconnect();
+  });
 }
 
 function run() {
