@@ -1,5 +1,5 @@
 #!name=Nicegram Premium
-#!desc=Nicegram 会员解锁 v6：改写 nicegram.cloud user/info 订阅字段，脚本托管于 Mac mini（Tailscale Serve）
+#!desc=Nicegram 会员解锁 v6：改写 nicegram.cloud user/info 订阅字段，脚本托管于 GitHub（YRSS-coder/surge-scripts）
 #!author=IKUN
 
 [Script]
