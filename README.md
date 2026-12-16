@@ -25,6 +25,12 @@ Delete any existing module with the same name first.
 | 流媒体与 AI 解锁 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/media-ai-unlock.sgmodule` |
 | IP 质检 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/ipcheck.sgmodule` |
 | Google全服务重定向 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/google-redirect.sgmodule` |
+| B站 Sparkle | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/bilibili-sparkle.sgmodule` |
+| YouTube 增强 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/youtube-enhance.sgmodule` |
+| 网页弹窗拦截 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/web-popups.sgmodule` |
+| 京东去广告 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/jd.sgmodule` |
+| 高德精简（仅托管） | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/gaode.sgmodule` |
+| 菜鸟/高德去开屏（已卸载，留档） | `modules/cainiao.sgmodule` / `modules/gaode-splash.sgmodule` |
 
 Note: IP 质检 parameter `Proxy` defaults to `DIRECT`; set it to your
 proxy group (e.g. `Proxy`) if you want checks routed through it.
@@ -48,6 +54,11 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 | scripts/ipcheck.js, scripts/IPCheck.list | [Likhixang/Egerny](https://github.com/Likhixang/Egerny) |
 | scripts/nicegram-unlock.js | self-written |
 | scripts/tailscale-retry.js | self-written |
+| scripts/bilibili*.js, scripts/webpage.bilibili.js, scripts/bili-suit-diy.js | kokoryh/Sparkle + kokoryh/Script |
+| scripts/youtube-*.js | gholts/surge |
+| scripts/web-popups-inject.js | justyura/surge-modules |
+| scripts/jingdong.js, scripts/cainiao*.js | fmz200/wool_scripts |
+| scripts/gaode-ad.js | yisaings/surge |
 
 All third-party scripts belong to their original authors; this repo
 only mirrors audited snapshots.
