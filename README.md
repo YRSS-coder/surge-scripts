@@ -31,6 +31,7 @@ Delete any existing module with the same name first.
 | 京东去广告 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/jd.sgmodule` |
 | 高德精简（仅托管） | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/gaode.sgmodule` |
 | 菜鸟/高德去开屏（已卸载，留档） | `modules/cainiao.sgmodule` / `modules/gaode-splash.sgmodule` |
+| Siri 大模型（千问换 Gemini 等） | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/siri-llm.sgmodule` |
 
 Note: IP 质检 parameter `Proxy` defaults to `DIRECT`; set it to your
 proxy group (e.g. `Proxy`) if you want checks routed through it.
@@ -59,6 +60,7 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 | scripts/web-popups-inject.js | justyura/surge-modules |
 | scripts/jingdong.js, scripts/cainiao*.js | fmz200/wool_scripts |
 | scripts/gaode-ad.js | yisaings/surge |
+| scripts/SiriLLM.*.js | githubdulong/Script (BabyBackup/siri-llm, now SirilLM/siri-llm) |
 
 All third-party scripts belong to their original authors; this repo
 only mirrors audited snapshots.
