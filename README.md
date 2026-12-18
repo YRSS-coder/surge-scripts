@@ -16,6 +16,7 @@ Delete any existing module with the same name first.
 | Nicegram Premium | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/nicegram-premium.sgmodule` |
 | Tailscale 重连 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/tailscale-retry.sgmodule` |
 | DNS 自检 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/dns-leak-check.sgmodule` |
+| 订阅流量 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/sub-traffic.sgmodule` |
 
 ### 第三方模块（audited pinned copies）
 
