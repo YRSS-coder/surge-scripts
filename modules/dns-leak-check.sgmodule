@@ -1,0 +1,12 @@
+#!name=DNS 泄漏自检
+#!desc=面板点一下检测 DNS 出口是否泄漏（bash.ws）
+#!category=Panels
+#!author=IKUN
+#!version=1.0.0
+#!date=2026-12-18
+
+[Panel]
+DNSLeak = title="DNS 泄漏自检",content="点击检测",icon=network,icon-color=#1A73E8,script-name=dns_leak_js,update-interval=-1
+
+[Script]
+dns_leak_js = type=generic,timeout=20,script-path=https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/scripts/dns-leak-check.js,script-update-interval=86400
