@@ -15,14 +15,18 @@ try {
   let pending = urls.length, alert = false;
   const lines = new Array(urls.length);
   urls.forEach((url, i) => {
-    $httpClient.get({ url, timeout: 8, headers: { "User-Agent": "clash.meta" } }, (err, resp) => {
+    $httpClient.get({ url, timeout: 8, headers: { "User-Agent": "clash.meta" } }, (err, resp, data) => {
       try {
         if (err || !resp) { lines[i] = `订阅${i + 1}：查询失败`; alert = true; }
         else {
           const h = resp.headers || {};
           let info = "";
           for (const k in h) if (k.toLowerCase() === "subscription-userinfo") info = h[k];
-          if (!info) lines[i] = `订阅${i + 1}：机场未返回流量信息`;
+          if (!info && data) {
+            const mm = String(data).match(/SubscribeInfo[^\n]*content=([^,\n]+(?:\\n[^,\n]+)*)/);
+            if (mm) lines[i] = `订阅${i + 1}：` + mm[1].replace(/\\n/g, " ");
+            else lines[i] = `订阅${i + 1}：机场未返回流量信息`;
+          } else if (!info) lines[i] = `订阅${i + 1}：机场未返回流量信息`;
           else {
             const get = k => { const mm = info.match(new RegExp(k + "=(\\d+)")); return mm ? Number(mm[1]) : 0; };
             const used = get("upload") + get("download"), total = get("total"), expire = get("expire");
