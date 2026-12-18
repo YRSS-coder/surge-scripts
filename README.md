@@ -37,7 +37,6 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 - `rules/custom-reject.list` — personal ad-blocking supplements
 - `scripts/` — pinned script copies (paths are stable; do not rename,
   installed modules reference them)
-- `template/MCP-template.conf` — sanitized profile template (no subscription, CA, or keys); see [template/README.md](template/README.md) for import steps
 - `manifest.json` — source URL + sha256 for every pinned file
 
 ## Sources
