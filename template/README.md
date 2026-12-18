@@ -43,3 +43,8 @@ https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/template/MCP-tem
   AI 服务走 AI区等），不合习惯的段落直接删改。
 - 不要把填好订阅和 CA 的完整配置分享出去——那里面有你的节点凭据
   和私钥。分享只分享这个模板链接。
+
+## 两个版本区别
+
+- `MCP-template.conf`：原版（2026-12-17 前），广告拦截 AWAvenue + blackmatrix7 AdvertisingLite。
+- `MCP2-template.conf`：2026-12-18 AI 规则批次版，删已归档的 blackmatrix7、LAN 加 no-resolve、AI 区补全缺口、国内 AI 显式直连。两份并存，互不替换，按需选用。
