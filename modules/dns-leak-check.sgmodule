@@ -1,11 +1,11 @@
-#!name=DNS 泄漏自检
+#!name=DNS 自检
 #!desc=策略页点一下检测 DNS 出口是否泄漏（bash.ws）；外联仅 *.bash.ws 随机子域名，不含个人信息
 #!author=IKUN
 #!category=Panels
 #!version=1.0.0
 #!date=2026-12-18
 #!system=ios
-#!arguments=TITLE:DNS 泄漏自检,INTERVAL:-1
+#!arguments=TITLE:DNS 自检,INTERVAL:-1
 #!arguments-desc=TITLE:\n面板标题\n\nINTERVAL:\n刷新间隔（秒），-1 为仅手动点击刷新
 
 [Panel]
