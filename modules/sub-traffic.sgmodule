@@ -12,4 +12,4 @@
 SubTraffic = title="订阅流量",content="点击查询",icon=gauge.with.dots.needle.50percent,icon-color=#1A73E8,script-name=sub_traffic_js,update-interval={{{INTERVAL}}}
 
 [Script]
-sub_traffic_js = type=generic,timeout=15,script-path=https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/scripts/sub-traffic.js,script-update-interval=86400,argument="sub_url={{{SUB_URL}}}"
+sub_traffic_js = type=generic,timeout=15,script-path=https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/scripts/sub-traffic.js,script-update-interval=86400,argument="{{{SUB_URL}}}"
