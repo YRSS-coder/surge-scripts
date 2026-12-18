@@ -15,7 +15,7 @@ try {
   let pending = urls.length, alert = false;
   const lines = new Array(urls.length);
   urls.forEach((url, i) => {
-    $httpClient.get({ url, timeout: 8, headers: { "User-Agent": "Surge" } }, (err, resp) => {
+    $httpClient.get({ url, timeout: 8, headers: { "User-Agent": "clash.meta" } }, (err, resp) => {
       try {
         if (err || !resp) { lines[i] = `订阅${i + 1}：查询失败`; alert = true; }
         else {
