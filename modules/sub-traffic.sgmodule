@@ -2,14 +2,14 @@
 #!desc=策略页点一下看订阅已用流量与到期日；订阅链接填在模块参数里，只存本机
 #!author=IKUN
 #!category=Panels
-#!version=1.1.0
+#!version=1.2.0
 #!date=2026-12-19
 #!system=ios
-#!arguments=SUB1:订阅1链接,SUB2:订阅2链接,SUB3:订阅3链接,SUB4:订阅4链接,INTERVAL:-1
-#!arguments-desc=SUB1-SUB4:\n每行填一条订阅链接，不用的留默认（只存本机模块参数）\n\nINTERVAL:\n刷新间隔（秒），-1 为仅手动点击刷新
+#!arguments=URL1:,URL2:,URL3:,URL4:,INTERVAL:-1
+#!arguments-desc=URL1-URL4:\n一行填一条订阅链接，不用的留空（只存本机模块参数）\n\nINTERVAL:\n刷新间隔（秒），-1 为仅手动点击刷新
 
 [Panel]
 SubTraffic = title="订阅流量",content="点击查询",icon=gauge.with.dots.needle.50percent,icon-color=#1A73E8,script-name=sub_traffic_js,update-interval={{{INTERVAL}}}
 
 [Script]
-sub_traffic_js = type=generic,timeout=15,script-path=https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/scripts/sub-traffic.js,script-update-interval=86400,argument="{{{SUB1}}}|{{{SUB2}}}|{{{SUB3}}}|{{{SUB4}}}"
+sub_traffic_js = type=generic,timeout=15,script-path=https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/scripts/sub-traffic.js,script-update-interval=86400,argument="{{{URL1}}}|{{{URL2}}}|{{{URL3}}}|{{{URL4}}}"
