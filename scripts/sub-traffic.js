@@ -22,7 +22,7 @@ try {
           const h = resp.headers || {};
           let info = "";
           for (const k in h) if (k.toLowerCase() === "subscription-userinfo") info = h[k];
-          if (!info && data) {
+          if (data && /SubscribeInfo/.test(String(data))) {
             const mm = String(data).match(/SubscribeInfo[^\n]*content=([^,\n]+(?:\\n[^,\n]+)*)/);
             if (mm) lines[i] = `订阅${i + 1}：` + mm[1].replace(/\\n/g, " ");
             else lines[i] = `订阅${i + 1}：机场未返回流量信息`;
