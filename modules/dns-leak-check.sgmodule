@@ -1,5 +1,5 @@
 #!name=DNS 自检
-#!desc=策略页点一下检测 DNS 出口是否泄漏（bash.ws）；外联仅 *.bash.ws 随机子域名，不含个人信息
+#!desc=策略页点一下看当前 DNS 服务器、网络与出口 IP；外联仅 ip-api.com 查出口归属
 #!author=IKUN
 #!category=Panels
 #!version=1.0.0
