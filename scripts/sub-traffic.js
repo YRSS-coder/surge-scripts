@@ -9,22 +9,32 @@ const done = (content, alert) => {
 };
 setTimeout(() => done("查询超时，稍后再点一次", true), 12000);
 try {
-  const url = String($argument || "").trim();
-  if (url.indexOf("http") !== 0) return done("先在模块参数里填订阅链接", true);
-  $httpClient.get({ url, timeout: 8, headers: { "User-Agent": "Surge" } }, (err, resp, data) => {
-    try {
-      if (err || !resp) return done("查询失败，检查订阅链接", true);
-      const h = resp.headers || {};
-      let info = "";
-      for (const k in h) if (k.toLowerCase() === "subscription-userinfo") info = h[k];
-      if (!info) return done("机场未返回流量信息", true);
-      const get = k => { const mm = info.match(new RegExp(k + "=(\\d+)")); return mm ? Number(mm[1]) : 0; };
-      const used = get("upload") + get("download"), total = get("total"), expire = get("expire");
-      const gb = n => (n / 1073741824).toFixed(1) + " GB";
-      const pct = total ? Math.round(used / total * 100) : 0;
-      let exp = "未知";
-      if (expire) { const d = new Date(expire * 1000); exp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-      done(`已用 ${gb(used)} / ${gb(total)}（${pct}%）\n到期 ${exp}`, pct >= 90);
-    } catch (e) { done("查询失败", true); }
+  const urls = String($argument || "").split("|").map(s => s.trim()).filter(s => s.indexOf("http") === 0);
+  if (!urls.length) return done("先在模块参数里填订阅链接", true);
+  const gb = n => (n / 1073741824).toFixed(1) + " GB";
+  let pending = urls.length, alert = false;
+  const lines = new Array(urls.length);
+  urls.forEach((url, i) => {
+    $httpClient.get({ url, timeout: 8, headers: { "User-Agent": "Surge" } }, (err, resp) => {
+      try {
+        if (err || !resp) { lines[i] = `订阅${i + 1}：查询失败`; alert = true; }
+        else {
+          const h = resp.headers || {};
+          let info = "";
+          for (const k in h) if (k.toLowerCase() === "subscription-userinfo") info = h[k];
+          if (!info) lines[i] = `订阅${i + 1}：机场未返回流量信息`;
+          else {
+            const get = k => { const mm = info.match(new RegExp(k + "=(\\d+)")); return mm ? Number(mm[1]) : 0; };
+            const used = get("upload") + get("download"), total = get("total"), expire = get("expire");
+            const pct = total ? Math.round(used / total * 100) : 0;
+            if (pct >= 90) alert = true;
+            let exp = "未知";
+            if (expire) { const d = new Date(expire * 1000); exp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+            lines[i] = `订阅${i + 1}：${gb(used)}/${gb(total)}（${pct}%）到期 ${exp}`;
+          }
+        }
+      } catch (e) { lines[i] = `订阅${i + 1}：查询失败`; alert = true; }
+      if (--pending === 0) done(lines.join("\n"), alert);
+    });
   });
 } catch (e) { done("查询失败", true); }
