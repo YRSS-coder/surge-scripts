@@ -1,4 +1,4 @@
-// 策略组 IP 纯净度批检 v1.1.0（Surge generic/Panel，手动触发）
+// 策略组 IP 纯净度批检 v1.1.1（Surge generic/Panel，手动触发）
 // Stage1：经 /v1/policy_groups 拿组内节点 lineHash，逐节点查出口 IP（api.ipify.org）。
 // Stage2：出口 IP 去重后逐个查 proxycheck.io v2 风险分（无 Key 可用；v3 批量无 Key
 // 只返 1 条，2026-12-20 实测）。只读告警，永不自动切节点。
@@ -44,17 +44,20 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
       const ips = [...new Set(ok.map(r => r.ip))];
       if (!ips.length) return finish(GROUP + "：全部节点出口查询失败", "#FF3B30");
       const scores = {};
-      let done2 = 0;
-      ips.forEach(ip => {
+      let done2 = 0, idx2 = 0, active2 = 0;
+      function next2() {
+        while (active2 < 3 && idx2 < ips.length) { active2++; queryIp(ips[idx2++]); }
+      }
+      function queryIp(ip) {
         scores[ip] = { risk: null, type: "", extra: "" };
         let left = 2;
-        const fin = () => { if (--left === 0 && ++done2 === ips.length) render(scores); };
+        const fin = () => { if (--left === 0) { active2--; if (++done2 === ips.length) render(scores); else next2(); } };
         const q = "https://proxycheck.io/v2/" + encodeURIComponent(ip) + "?vpn=1&risk=1" +
           (API_KEY !== "NONE" ? "&key=" + encodeURIComponent(API_KEY) : "");
         $httpClient.get({ url: q, timeout: 10 }, (err, resp, data) => {
           try {
             const d = (JSON.parse(data) || {})[ip] || {};
-            scores[ip].risk = d.risk == null ? null : Number(d.risk);
+            scores[ip].risk = (d.risk == null || d.risk === "" || !Number.isFinite(Number(d.risk))) ? null : Number(d.risk);
             scores[ip].type = d.type || "";
           } catch (e) {}
           fin();
@@ -66,18 +69,19 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
             if (d.status === "success") {
               const tags = [d.hosting ? "机房" : "非机房", d.proxy ? "代理" : "非代理"];
               if (d.mobile) tags.push("移动网");
-              scores[ip].extra = tags.join("·") + " " + (d.isp || "") + " " + (d.country || "");
+              scores[ip].extra = tags.join("·") + " " + String(d.isp || "").replace(/[\r\n]/g, " ").slice(0, 40) + " " + String(d.country || "").replace(/[\r\n]/g, " ").slice(0, 20);
             }
           } catch (e) {}
           fin();
         });
-      });
+      }
+      next2();
     }
     function render(scores) {
       const lines = results.slice().sort((a, b) => {
         const sa = a.ip && scores[a.ip] && scores[a.ip].risk != null ? scores[a.ip].risk : 999;
         const sb = b.ip && scores[b.ip] && scores[b.ip].risk != null ? scores[b.ip].risk : 999;
-        return sa - sb || a.rtt - b.rtt;
+        return sb - sa || a.rtt - b.rtt;
       }).map(r => {
         if (!r.ip) return "🔴 " + r.name + " | 出口查询失败";
         const s = scores[r.ip] || {};
