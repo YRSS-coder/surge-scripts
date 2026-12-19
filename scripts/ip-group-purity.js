@@ -1,4 +1,4 @@
-// 策略组 IP 纯净度批检 v1.3.0（Surge generic/Panel，手动触发）
+// 策略组 IP 纯净度批检 v1.3.1（Surge generic/Panel，手动触发）
 // Stage1：经 /v1/policy_groups 拿组内节点 lineHash，逐节点查出口 IP（api.ipify.org）。
 // Stage2：出口 IP 去重后逐个查 proxycheck.io v2 风险分（无 Key 可用；v3 批量无 Key
 // 只返 1 条，2026-12-20 实测）。只读告警，永不自动切节点。
@@ -25,14 +25,22 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
       let guard = 0;
       while (decisions[target] && groups[decisions[target]] && guard++ < 3) target = decisions[target];
     } catch (e) {}
-    const members = (groups && groups[target]) || null;
+    let members = (groups && groups[target]) || null;
+    try {
+      const sel = (($surge.selectGroupDetails() || {}).decisions || {})[target];
+      if (sel && !groups[sel] && members) {
+        const one = members.filter(m => m.name === sel);
+        if (one.length) members = one;
+      }
+    } catch (e) {}
     if (!members) return finish("找不到策略组「" + GROUP + "」，检查模块参数组名", "#FF3B30");
     // 展开嵌套组（如 Proxy 里挂的是美区/日区等子组），按 lineHash 去重
     const seen = {}, nodes = [];
+    const visited = {};
     (function expand(list, depth) {
-      if (depth > 3) return;
+      if (depth > 3 || nodes.length >= 60) return;
       list.forEach(m => {
-        if (m.isGroup) { if (groups[m.name]) expand(groups[m.name], depth + 1); }
+        if (m.isGroup) { if (groups[m.name] && !visited[m.name]) { visited[m.name] = 1; expand(groups[m.name], depth + 1); } }
         else if (m.lineHash && m.name !== "DIRECT" && !/^REJECT/.test(m.name) && !seen[m.lineHash]) {
           seen[m.lineHash] = 1; nodes.push(m);
         }
@@ -74,8 +82,9 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
         $httpClient.get({ url: q, timeout: 10 }, (err, resp, data) => {
           try {
             const d = (JSON.parse(data) || {})[ip] || {};
-            scores[ip].risk = (d.risk == null || d.risk === "" || !Number.isFinite(Number(d.risk))) ? null : Number(d.risk);
-            scores[ip].type = d.type || "";
+            const rn = (typeof d.risk === "number" || (typeof d.risk === "string" && d.risk.trim() !== "")) ? Number(d.risk) : NaN;
+            scores[ip].risk = (Number.isFinite(rn) && rn >= 0 && rn <= 100) ? rn : null;
+            scores[ip].type = typeof d.type === "string" ? d.type.replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 30) : "";
           } catch (e) {}
           fin();
         });
@@ -109,8 +118,10 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
       });
       const known = results.filter(r => r.ip && scores[r.ip] && scores[r.ip].risk != null);
       const worst = known.length ? Math.max(...known.map(r => scores[r.ip].risk)) : null;
+      const hasFail = results.some(r => !r.ip);
+      const hasUnknown = results.some(r => r.ip && (!scores[r.ip] || scores[r.ip].risk == null));
       finish((target !== GROUP ? GROUP + " → " + target : GROUP) + "（" + nodes.length + " 节点）\n" + lines.join("\n"),
-        worst == null ? "#FF9500" : worst > 55 ? "#FF3B30" : worst > CLEAN_MAX ? "#FF9500" : "#34C759");
+        hasFail ? "#FF3B30" : (worst == null || hasUnknown || worst > CLEAN_MAX) ? (worst != null && worst > 55 ? "#FF3B30" : "#FF9500") : "#34C759");
     }
     next();
   } catch (e) { finish("检测失败：" + e, "#FF3B30"); }
