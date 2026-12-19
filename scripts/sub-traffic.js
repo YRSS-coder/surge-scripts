@@ -13,7 +13,7 @@ function finish(content, level) {
 }
 setTimeout(() => finish("查询超时，稍后再点一次", "crit"), 16000);
 
-const gb = n => (n / 1073741824).toFixed(n >= 107374182400 ? 0 : 1) + "GB";
+const gb = n => n < 1073741824 ? (n / 1048576).toFixed(1) + "MB" : (n / 1073741824).toFixed(n >= 107374182400 ? 0 : 2) + "GB";
 function fmtExpire(v) {
   if (!v) return "长期有效";
   let ms = v < 1e12 ? v * 1000 : v;
