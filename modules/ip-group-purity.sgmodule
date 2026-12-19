@@ -2,7 +2,7 @@
 #!desc=点一下批量测指定策略组全部节点的出口 IP 纯净度，只读告警不自动切节点
 #!author=IKUN
 #!category=Panels
-#!version=1.2.0
+#!version=1.3.0
 #!date=2026-12-20
 #!system=ios
 #!arguments=GROUP:mitce专线,API_KEY:NONE

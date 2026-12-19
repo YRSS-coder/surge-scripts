@@ -1,4 +1,4 @@
-// 策略组 IP 纯净度批检 v1.2.0（Surge generic/Panel，手动触发）
+// 策略组 IP 纯净度批检 v1.3.0（Surge generic/Panel，手动触发）
 // Stage1：经 /v1/policy_groups 拿组内节点 lineHash，逐节点查出口 IP（api.ipify.org）。
 // Stage2：出口 IP 去重后逐个查 proxycheck.io v2 风险分（无 Key 可用；v3 批量无 Key
 // 只返 1 条，2026-12-20 实测）。只读告警，永不自动切节点。
@@ -18,7 +18,14 @@ const CLEAN_MAX = 35;
 
 $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
   try {
-    const members = (groups && groups[GROUP]) || null;
+    // select 组（如 Proxy）只测当前选中的子组，不全测
+    let target = GROUP;
+    try {
+      const decisions = ($surge.selectGroupDetails() || {}).decisions || {};
+      let guard = 0;
+      while (decisions[target] && groups[decisions[target]] && guard++ < 3) target = decisions[target];
+    } catch (e) {}
+    const members = (groups && groups[target]) || null;
     if (!members) return finish("找不到策略组「" + GROUP + "」，检查模块参数组名", "#FF3B30");
     // 展开嵌套组（如 Proxy 里挂的是美区/日区等子组），按 lineHash 去重
     const seen = {}, nodes = [];
@@ -102,7 +109,7 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
       });
       const known = results.filter(r => r.ip && scores[r.ip] && scores[r.ip].risk != null);
       const worst = known.length ? Math.max(...known.map(r => scores[r.ip].risk)) : null;
-      finish(GROUP + "（" + nodes.length + " 节点）\n" + lines.join("\n"),
+      finish((target !== GROUP ? GROUP + " → " + target : GROUP) + "（" + nodes.length + " 节点）\n" + lines.join("\n"),
         worst == null ? "#FF9500" : worst > 55 ? "#FF3B30" : worst > CLEAN_MAX ? "#FF9500" : "#34C759");
     }
     next();
