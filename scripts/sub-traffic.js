@@ -1,4 +1,4 @@
-// 订阅流量面板脚本 v2.0.0（Surge generic/Panel + 可选 cron 告警）
+// 订阅流量面板脚本 v2.1.1（Surge generic/Panel + 可选 cron 告警）
 // 解析优先级：响应头 subscription-userinfo > 正文 SubscribeInfo（强制 total-(up+down) 校算，
 // 防原版 V2Board Surge.php 把已用写进「剩余流量」字段）。无流量信息的按量订阅优雅降级。
 // 参数格式：每槽「名称::订阅链接」或纯链接，槽间用 | 分隔。链接只存本机，不外传不打日志。
@@ -43,7 +43,7 @@ function parseBody(data) {
   };
   const up = num("上传流量"), down = num("下载流量"), total = num("套餐流量");
   const expM = text.match(/到期时间[：:]\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|长期有效)/);
-  if (total == null || up == null || down == null) return { raw: text.replace(/\n/g, " ") };
+  if (total == null || up == null || down == null) return { raw: text.replace(/\n/g, " ").slice(0, 100) };
   // 交叉校算：剩余 = 套餐 - (上传+下载)，不信任正文「剩余流量」字段
   return { used: up + down, total, expireText: expM ? expM[1] : "未知" };
 }
@@ -88,7 +88,7 @@ try {
     const idx = s.indexOf("::");
     if (idx > 0) return { name: s.slice(0, idx).trim(), url: s.slice(idx + 2).trim() };
     return { name: "订阅" + (i + 1), url: s };
-  }).filter(s => s.url.indexOf("http") === 0);
+  }).filter(s => /^https?:\/\//i.test(s.url));
   if (!subs.length) finish("先在模块参数里填订阅链接（名称::链接）", "crit");
   else {
     const results = new Array(subs.length);
@@ -96,7 +96,8 @@ try {
     subs.forEach((sub, i) => {
       $httpClient.get({ url: sub.url, timeout: 8, headers: { "User-Agent": "Surge" } }, (err, resp, data) => {
         try {
-          if (err || !resp) results[i] = { line: "🔴 " + sub.name + " | 查询失败", level: "crit" };
+          if (err || !resp || resp.status < 200 || resp.status >= 300) results[i] = { line: "🔴 " + sub.name + " | 查询失败" + (resp && resp.status ? " HTTP " + resp.status : ""), level: "crit" };
+          else if (false) results[i] = { line: "🔴 " + sub.name + " | 查询失败", level: "crit" };
           else {
             let info = "";
             const h = resp.headers || {};
@@ -114,7 +115,7 @@ try {
           if (isCron && (worst.level === "crit" || worst.level === "warn")) {
             const key = "subtraffic-alert";
             const last = Number($persistentStore.read(key) || 0);
-            if (Date.now() - last > 86400000) {
+            if (Date.now() - last > 72000000) {
               $persistentStore.write(String(Date.now()), key);
               $notification.post("订阅流量提醒", "", content);
             }

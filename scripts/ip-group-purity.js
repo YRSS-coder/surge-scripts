@@ -32,7 +32,7 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
         $httpClient.get({ url: "https://api.ipify.org?format=json", policy: node.lineHash, timeout: 6 }, (err, resp, data) => {
           active--;
           let ip = null;
-          try { ip = JSON.parse(data).ip; } catch (e) {}
+          try { ip = JSON.parse(data).ip; if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && !/^[0-9a-fA-F:]+$/.test(ip)) ip = null; } catch (e) { ip = null; }
           results.push({ name: node.name, ip: err ? null : ip, rtt: Date.now() - t0 });
           if (results.length === nodes.length) stage2();
           else next();
@@ -46,7 +46,7 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
       const scores = {};
       let done2 = 0;
       ips.forEach(ip => {
-        const q = "https://proxycheck.io/v2/" + ip + "?vpn=1&risk=1" +
+        const q = "https://proxycheck.io/v2/" + encodeURIComponent(ip) + "?vpn=1&risk=1" +
           (API_KEY !== "NONE" ? "&key=" + encodeURIComponent(API_KEY) : "");
         $httpClient.get({ url: q, timeout: 10 }, (err, resp, data) => {
           try {
@@ -69,11 +69,10 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
         return dot + " " + r.name + " | " + r.ip + " 风险 " + (s.risk == null ? "未知" : s.risk) +
           (s.type ? " " + s.type : "") + " " + r.rtt + "ms";
       });
-      const worst = Math.max(...results.filter(r => r.ip).map(r =>
-        scores[r.ip] && scores[r.ip].risk != null ? scores[r.ip].risk : 0));
+      const known = results.filter(r => r.ip && scores[r.ip] && scores[r.ip].risk != null);
+      const worst = known.length ? Math.max(...known.map(r => scores[r.ip].risk)) : null;
       finish(GROUP + "（" + nodes.length + " 节点）\n" + lines.join("\n"),
-        worst > 55 ? "#FF3B30" : worst > CLEAN_MAX ? "#FF9500" : "#34C759");
-      console.log("[purity] " + GROUP + " " + JSON.stringify(results));
+        worst == null ? "#FF9500" : worst > 55 ? "#FF3B30" : worst > CLEAN_MAX ? "#FF9500" : "#34C759");
     }
     next();
   } catch (e) { finish("检测失败：" + e, "#FF3B30"); }
