@@ -58,6 +58,30 @@ function render(name, r) {
   else if (r.total && remain / r.total < 0.25) { level = "warn"; dot = "🟠"; }
   return { line: dot + " " + name + " | 剩余 " + gb(remain) + " / " + gb(r.total) + "（已用 " + pct + "%）到期 " + exp, level };
 }
+
+// mitce 按量消耗：/v1/traffic 只有本次 Surge 会话计数，用 persistentStore 累加差分，
+// 计数回退（Surge 重启）时以当前值为增量。统计口径=本机经 mitce 节点的流量。
+function mitceUsage(cb) {
+  $httpAPI("GET", "/v1/traffic", null, function (r) {
+    try {
+      const conn = (r && r.connector) || {};
+      const store = JSON.parse($persistentStore.read("mitce-usage") || "{}");
+      let session = 0, total = 0;
+      for (const name in conn) {
+        if (!/^(JP|US)-\d+$/.test(name)) continue;
+        const cur = (conn[name].in || 0) + (conn[name].out || 0);
+        session += cur;
+        const prev = store[name] || { total: 0, last: 0 };
+        const delta = cur >= prev.last ? cur - prev.last : cur;
+        store[name] = { total: prev.total + delta, last: cur };
+        total += store[name].total;
+      }
+      $persistentStore.write(JSON.stringify(store), "mitce-usage");
+      cb({ session, total });
+    } catch (e) { cb(null); }
+  });
+}
+
 try {
   const slots = String($argument || "").split("|").map(s => s.trim()).filter(s => s && s !== "留空" && s !== "NONE");
   const subs = slots.map((s, i) => {
@@ -84,7 +108,9 @@ try {
         if (--pending === 0) {
           const rank = { crit: 3, warn: 2, ok: 1, info: 0 };
           const worst = results.reduce((a, b) => rank[b.level] > rank[a.level] ? b : a, results[0]);
-          const content = results.map(r => r.line).join("\n");
+          let content = results.map(r => r.line).join("\n");
+          const needUsage = results.some(r => r.level === "info");
+          const emit = () => {
           if (isCron && (worst.level === "crit" || worst.level === "warn")) {
             const key = "subtraffic-alert";
             const last = Number($persistentStore.read(key) || 0);
@@ -94,6 +120,11 @@ try {
             }
           }
           finish(content, worst.level === "info" ? "info" : worst.level);
+          };
+          if (needUsage) mitceUsage(u => {
+            if (u) content += "\nmitce 本机累计消耗 " + gb(u.total) + "（本次会话 " + gb(u.session) + "，约 $" + (u.total / 1073741824 * 0.02).toFixed(3) + "）";
+            emit();
+          }); else emit();
         }
       });
     });

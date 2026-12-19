@@ -2,7 +2,7 @@
 #!desc=多订阅流量同卡监控：响应头优先、正文校算，按量订阅降级显示；链接只存本机
 #!author=IKUN
 #!category=Panels
-#!version=2.0.1
+#!version=2.1.0
 #!date=2026-12-20
 #!system=ios
 #!arguments=SUB1:留空,SUB2:留空,SUB3:留空,SUB4:留空,INTERVAL:-1
