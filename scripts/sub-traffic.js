@@ -61,8 +61,8 @@ function render(name, r) {
 try {
   const slots = String($argument || "").split("|").map(s => s.trim()).filter(s => s && s !== "留空" && s !== "NONE");
   const subs = slots.map((s, i) => {
-    const idx = s.indexOf("::http");
-    if (idx > 0) return { name: s.slice(0, idx), url: s.slice(idx + 2) };
+    const idx = s.indexOf("::");
+    if (idx > 0) return { name: s.slice(0, idx).trim(), url: s.slice(idx + 2).trim() };
     return { name: "订阅" + (i + 1), url: s };
   }).filter(s => s.url.indexOf("http") === 0);
   if (!subs.length) finish("先在模块参数里填订阅链接（名称::链接）", "crit");
