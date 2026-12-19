@@ -1,4 +1,4 @@
-// 策略组 IP 纯净度批检 v1.1.1（Surge generic/Panel，手动触发）
+// 策略组 IP 纯净度批检 v1.2.0（Surge generic/Panel，手动触发）
 // Stage1：经 /v1/policy_groups 拿组内节点 lineHash，逐节点查出口 IP（api.ipify.org）。
 // Stage2：出口 IP 去重后逐个查 proxycheck.io v2 风险分（无 Key 可用；v3 批量无 Key
 // 只返 1 条，2026-12-20 实测）。只读告警，永不自动切节点。
@@ -20,7 +20,17 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
   try {
     const members = (groups && groups[GROUP]) || null;
     if (!members) return finish("找不到策略组「" + GROUP + "」，检查模块参数组名", "#FF3B30");
-    const nodes = members.filter(m => !m.isGroup && m.lineHash && m.name !== "DIRECT" && !/^REJECT/.test(m.name));
+    // 展开嵌套组（如 Proxy 里挂的是美区/日区等子组），按 lineHash 去重
+    const seen = {}, nodes = [];
+    (function expand(list, depth) {
+      if (depth > 3) return;
+      list.forEach(m => {
+        if (m.isGroup) { if (groups[m.name]) expand(groups[m.name], depth + 1); }
+        else if (m.lineHash && m.name !== "DIRECT" && !/^REJECT/.test(m.name) && !seen[m.lineHash]) {
+          seen[m.lineHash] = 1; nodes.push(m);
+        }
+      });
+    })(members, 0);
     if (!nodes.length) return finish("组「" + GROUP + "」没有可测节点", "#FF9500");
     const results = [];
     let idx = 0, active = 0;
