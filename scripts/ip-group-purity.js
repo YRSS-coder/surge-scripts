@@ -1,4 +1,4 @@
-// 策略组 IP 纯净度批检 v1.0.0（Surge generic/Panel，手动触发）
+// 策略组 IP 纯净度批检 v1.1.0（Surge generic/Panel，手动触发）
 // Stage1：经 /v1/policy_groups 拿组内节点 lineHash，逐节点查出口 IP（api.ipify.org）。
 // Stage2：出口 IP 去重后逐个查 proxycheck.io v2 风险分（无 Key 可用；v3 批量无 Key
 // 只返 1 条，2026-12-20 实测）。只读告警，永不自动切节点。
@@ -46,14 +46,30 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
       const scores = {};
       let done2 = 0;
       ips.forEach(ip => {
+        scores[ip] = { risk: null, type: "", extra: "" };
+        let left = 2;
+        const fin = () => { if (--left === 0 && ++done2 === ips.length) render(scores); };
         const q = "https://proxycheck.io/v2/" + encodeURIComponent(ip) + "?vpn=1&risk=1" +
           (API_KEY !== "NONE" ? "&key=" + encodeURIComponent(API_KEY) : "");
         $httpClient.get({ url: q, timeout: 10 }, (err, resp, data) => {
           try {
             const d = (JSON.parse(data) || {})[ip] || {};
-            scores[ip] = { risk: d.risk == null ? null : Number(d.risk), type: d.type || "" };
-          } catch (e) { scores[ip] = { risk: null, type: "" }; }
-          if (++done2 === ips.length) render(scores);
+            scores[ip].risk = d.risk == null ? null : Number(d.risk);
+            scores[ip].type = d.type || "";
+          } catch (e) {}
+          fin();
+        });
+        $httpClient.get({ url: "http://ip-api.com/json/" + encodeURIComponent(ip) +
+          "?fields=status,country,isp,proxy,hosting,mobile", timeout: 10 }, (err, resp, data) => {
+          try {
+            const d = JSON.parse(data) || {};
+            if (d.status === "success") {
+              const tags = [d.hosting ? "机房" : "非机房", d.proxy ? "代理" : "非代理"];
+              if (d.mobile) tags.push("移动网");
+              scores[ip].extra = tags.join("·") + " " + (d.isp || "") + " " + (d.country || "");
+            }
+          } catch (e) {}
+          fin();
         });
       });
     }
@@ -66,8 +82,9 @@ $httpAPI("GET", "/v1/policy_groups", null, function (groups) {
         if (!r.ip) return "🔴 " + r.name + " | 出口查询失败";
         const s = scores[r.ip] || {};
         const dot = s.risk == null ? "⚪" : s.risk <= CLEAN_MAX ? "🟢" : s.risk <= 55 ? "🟠" : "🔴";
-        return dot + " " + r.name + " | " + r.ip + " 风险 " + (s.risk == null ? "未知" : s.risk) +
-          (s.type ? " " + s.type : "") + " " + r.rtt + "ms";
+        return dot + " " + r.name + " | " + r.ip + " " + r.rtt + "ms\n" +
+          "　proxycheck 风险 " + (s.risk == null ? "未知" : s.risk) + (s.type ? " " + s.type : "") +
+          (s.extra ? "\n　ip-api " + s.extra : "");
       });
       const known = results.filter(r => r.ip && scores[r.ip] && scores[r.ip].risk != null);
       const worst = known.length ? Math.max(...known.map(r => scores[r.ip].risk)) : null;
