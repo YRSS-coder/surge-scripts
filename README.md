@@ -17,6 +17,7 @@ Delete any existing module with the same name first.
 | Tailscale 重连 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/tailscale-retry.sgmodule` |
 | DNS 自检 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/dns-leak-check.sgmodule` |
 | 订阅流量 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/sub-traffic.sgmodule` |
+| IP 纯净度批检 | `https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/modules/ip-group-purity.sgmodule` |
 
 ### 第三方模块（audited pinned copies）
 

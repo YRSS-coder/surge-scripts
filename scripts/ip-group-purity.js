@@ -1,0 +1,80 @@
+// 策略组 IP 纯净度批检 v1.0.0（Surge generic/Panel，手动触发）
+// Stage1：经 /v1/policy_groups 拿组内节点 lineHash，逐节点查出口 IP（api.ipify.org）。
+// Stage2：出口 IP 去重后逐个查 proxycheck.io v2 风险分（无 Key 可用；v3 批量无 Key
+// 只返 1 条，2026-12-20 实测）。只读告警，永不自动切节点。
+// 参数：组名::API_KEY（无 Key 填 NONE）。不接触订阅链接，零 MITM。
+let finished = false;
+function finish(content, color) {
+  if (finished) return;
+  finished = true;
+  $done({ title: "IP 纯净度批检", content, icon: "shield.lefthalf.filled", "icon-color": color || "#007AFF" });
+}
+setTimeout(() => finish("检测超时，稍后再点一次", "#FF3B30"), 42000);
+
+const parts = String($argument || "").split("::");
+const GROUP = (parts[0] || "mitce专线").trim();
+const API_KEY = (parts[1] || "NONE").trim();
+const CLEAN_MAX = 35;
+
+$httpAPI("GET", "/v1/policy_groups", null, function (groups) {
+  try {
+    const members = (groups && groups[GROUP]) || null;
+    if (!members) return finish("找不到策略组「" + GROUP + "」，检查模块参数组名", "#FF3B30");
+    const nodes = members.filter(m => !m.isGroup && m.lineHash && m.name !== "DIRECT" && !/^REJECT/.test(m.name));
+    if (!nodes.length) return finish("组「" + GROUP + "」没有可测节点", "#FF9500");
+    const results = [];
+    let idx = 0, active = 0;
+    function next() {
+      while (active < 4 && idx < nodes.length) {
+        const node = nodes[idx++];
+        active++;
+        const t0 = Date.now();
+        $httpClient.get({ url: "https://api.ipify.org?format=json", policy: node.lineHash, timeout: 6 }, (err, resp, data) => {
+          active--;
+          let ip = null;
+          try { ip = JSON.parse(data).ip; } catch (e) {}
+          results.push({ name: node.name, ip: err ? null : ip, rtt: Date.now() - t0 });
+          if (results.length === nodes.length) stage2();
+          else next();
+        });
+      }
+    }
+    function stage2() {
+      const ok = results.filter(r => r.ip);
+      const ips = [...new Set(ok.map(r => r.ip))];
+      if (!ips.length) return finish(GROUP + "：全部节点出口查询失败", "#FF3B30");
+      const scores = {};
+      let done2 = 0;
+      ips.forEach(ip => {
+        const q = "https://proxycheck.io/v2/" + ip + "?vpn=1&risk=1" +
+          (API_KEY !== "NONE" ? "&key=" + encodeURIComponent(API_KEY) : "");
+        $httpClient.get({ url: q, timeout: 10 }, (err, resp, data) => {
+          try {
+            const d = (JSON.parse(data) || {})[ip] || {};
+            scores[ip] = { risk: d.risk == null ? null : Number(d.risk), type: d.type || "" };
+          } catch (e) { scores[ip] = { risk: null, type: "" }; }
+          if (++done2 === ips.length) render(scores);
+        });
+      });
+    }
+    function render(scores) {
+      const lines = results.slice().sort((a, b) => {
+        const sa = a.ip && scores[a.ip] && scores[a.ip].risk != null ? scores[a.ip].risk : 999;
+        const sb = b.ip && scores[b.ip] && scores[b.ip].risk != null ? scores[b.ip].risk : 999;
+        return sa - sb || a.rtt - b.rtt;
+      }).map(r => {
+        if (!r.ip) return "🔴 " + r.name + " | 出口查询失败";
+        const s = scores[r.ip] || {};
+        const dot = s.risk == null ? "⚪" : s.risk <= CLEAN_MAX ? "🟢" : s.risk <= 55 ? "🟠" : "🔴";
+        return dot + " " + r.name + " | " + r.ip + " 风险 " + (s.risk == null ? "未知" : s.risk) +
+          (s.type ? " " + s.type : "") + " " + r.rtt + "ms";
+      });
+      const worst = Math.max(...results.filter(r => r.ip).map(r =>
+        scores[r.ip] && scores[r.ip].risk != null ? scores[r.ip].risk : 0));
+      finish(GROUP + "（" + nodes.length + " 节点）\n" + lines.join("\n"),
+        worst > 55 ? "#FF3B30" : worst > CLEAN_MAX ? "#FF9500" : "#34C759");
+      console.log("[purity] " + GROUP + " " + JSON.stringify(results));
+    }
+    next();
+  } catch (e) { finish("检测失败：" + e, "#FF3B30"); }
+});
