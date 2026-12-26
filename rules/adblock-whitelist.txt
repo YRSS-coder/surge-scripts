@@ -1,0 +1,5 @@
+# 广告集防误杀白名单：更新广告集前逐条核对，命中即删
+byteimg.com
+ibyteimg.com
+douyinpic.com
+douyinvod.com
