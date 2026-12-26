@@ -54,6 +54,12 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 - `templates/surge-YR.conf` — sanitized universal Surge profile
 - `rules/custom-reject.list` — personal ad-blocking supplements
 - `rules/china-surge.list` — China 国内域名直连集（blackmatrix7 China 托管版，约 3700 条，审计后同步）
+
+国内域名直连集用法（放在 FINAL 前）：
+
+`RULE-SET,https://raw.githubusercontent.com/YRSS-coder/surge-scripts/main/rules/china-surge.list,DIRECT,extended-matching,no-resolve`
+
+避免国内 App 域名落兜底走代理。
 - `rules/adblock-surge.list` — 广告拦截集（合并 AWAvenue，去重去冗余约 3090 条）
 - `scripts/` — pinned script copies (paths are stable; do not rename,
   installed modules reference them)
