@@ -53,6 +53,8 @@ proxy group (e.g. `Proxy`) if you want checks routed through it.
 - `modules/` — .sgmodule files, script paths point at this repo
 - `templates/surge-YR.conf` — sanitized universal Surge profile
 - `rules/custom-reject.list` — personal ad-blocking supplements
+- `rules/china-surge.list` — China 国内域名直连集（blackmatrix7 China 托管版，约 3700 条，审计后同步）
+- `rules/adblock-surge.list` — 广告拦截集（合并 AWAvenue，去重去冗余约 3090 条）
 - `scripts/` — pinned script copies (paths are stable; do not rename,
   installed modules reference them)
 - `manifest.json` — source URL + sha256 for every pinned file
